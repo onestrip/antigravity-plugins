@@ -835,6 +835,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     $('commit-lang-pill').textContent = commitLang === 'en' ? 'AI: EN' : 'AI: 中文';
     syncDefaultStageAllCheckbox(state.status);
     updateCommitButtonsUI();
+    renderHeaderAndSyncBar();
     renderLogs();
   }
 
@@ -903,6 +904,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     const msg = ($('commit-message')?.value || '').trim();
     const isAmend = Boolean($('opt-amend')?.checked);
     const useAi = !msg && !isAmend;
+    const stageAll = Boolean($('opt-stage-all')?.checked);
+    const pendingCount = !isAmend ? getTargetCommitFiles(stageAll).length : 0;
+    const countSuffix = pendingCount > 0 ? ` (${pendingCount})` : '';
 
     const btnCommit = $('btn-commit');
     const labelPrimary = $('label-commit-primary');
@@ -912,12 +916,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (useAi) {
       btnCommit.className = 'btn btn-ai-primary';
       if (svg) svg.classList.remove('hidden');
-      labelPrimary.textContent = 'AI 提交';
+      labelPrimary.textContent = `AI 提交${countSuffix}`;
       labelSecondary.textContent = 'AI 提交并推送';
     } else {
       btnCommit.className = 'btn btn-primary';
       if (svg) svg.classList.add('hidden');
-      labelPrimary.textContent = isAmend ? 'Amend 提交' : '提交';
+      labelPrimary.textContent = isAmend ? 'Amend 提交' : `提交${countSuffix}`;
       labelSecondary.textContent = isAmend ? 'Amend 并推送' : '提交并推送';
     }
   }
@@ -1578,19 +1582,42 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     const pushBtn = $('btn-push');
     const aheadBadge = $('badge-ahead');
-    if (st.ahead > 0) {
+    const hasRemote = Boolean(st.remotes && st.remotes.length > 0);
+    const needsPublish = Boolean(hasRemote && st.hasCommits && !st.detached && !st.upstream);
+    const hasAhead = st.ahead > 0;
+    const allowForcePush = Boolean(state.settings.forceWithLease && hasRemote && st.hasCommits && !st.detached);
+
+    $('label-push').textContent = st.upstream ? '推送' : '发布分支';
+
+    if (hasAhead) {
       aheadBadge.textContent = `↑${st.ahead}`;
       aheadBadge.classList.remove('hidden');
       pushBtn.classList.add('btn-push-active');
+      pushBtn.title = `本地有 ${st.ahead} 个提交待推送，点击推送到远端`;
+    } else if (needsPublish) {
+      aheadBadge.classList.add('hidden');
+      pushBtn.classList.add('btn-push-active');
+      pushBtn.title = '当前分支尚未发布到远端，点击推送并建立跟踪';
     } else {
       aheadBadge.classList.add('hidden');
       pushBtn.classList.remove('btn-push-active');
+      if (!hasRemote) {
+        pushBtn.title = '尚未配置远程仓库，无法推送';
+      } else if (!st.hasCommits) {
+        pushBtn.title = '尚无本地提交，请先提交后再推送';
+      } else if (st.detached) {
+        pushBtn.title = '当前处于游离 HEAD 状态，请先切换到分支后再推送';
+      } else if (allowForcePush) {
+        pushBtn.title = '已开启 --force-with-lease，点击可执行安全强推';
+      } else if (st.totalChanges > 0) {
+        pushBtn.title = `有 ${st.totalChanges} 项改动尚未提交，请先提交后再推送`;
+      } else {
+        pushBtn.title = '本地与远端已同步，暂无待推送提交';
+      }
     }
 
-    $('label-push').textContent = st.upstream ? '推送' : '发布分支';
-    const hasRemote = st.remotes && st.remotes.length > 0;
     pullBtn.disabled = !hasRemote || !st.upstream || state.busy;
-    pushBtn.disabled = !hasRemote || !st.hasCommits || st.detached || state.busy;
+    pushBtn.disabled = !hasRemote || !st.hasCommits || st.detached || state.busy || (!hasAhead && !needsPublish && !allowForcePush);
     $('btn-sync').disabled = !hasRemote || state.busy;
   }
 
@@ -1678,6 +1705,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     $('btn-discard-all').classList.toggle('hidden', unstagedAll.length === 0);
 
     $('clean-tree-hint').classList.toggle('hidden', st.totalChanges > 0);
+    updateCommitButtonsUI();
     restoreDiffScrollPositions($('tab-changes'), scrolls);
   }
 
@@ -2448,6 +2476,7 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
     $('opt-stage-all').addEventListener('change', () => {
       state.stageAllUserTouched = true;
+      updateCommitButtonsUI();
     });
 
     $('commit-message').addEventListener('input', updateCommitButtonsUI);

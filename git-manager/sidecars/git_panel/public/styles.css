@@ -449,16 +449,23 @@ html, body {
   font-weight: 700;
 }
 
-/* 本地领先待推送强调 */
+/* 本地领先待推送 / 待发布分支：与拉取按钮对称的高对比实心高亮 */
 .btn-push-active {
-  border-color: color-mix(in srgb, var(--gm-success) 55%, var(--gm-border));
-  background: color-mix(in srgb, var(--gm-success) 10%, var(--gm-card));
-  color: var(--gm-fg);
+  background: var(--gm-success);
+  border-color: var(--gm-success);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--gm-success) 32%, transparent);
+}
+
+.btn-push-active:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--gm-success);
 }
 
 .btn-push-active .count-pill {
-  background: color-mix(in srgb, var(--gm-success) 20%, transparent);
-  color: var(--gm-success);
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
   font-weight: 700;
 }
 
